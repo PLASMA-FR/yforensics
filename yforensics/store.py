@@ -109,7 +109,12 @@ class Case:
             raise ValueError("Store the case outside the evidence tree")
         if mode not in ("dfir", "ctf") or profile not in ("quick", "full", "deep"):
             raise ValueError("Invalid mode or profile")
-        if prefix and (mode != "ctf" or not prefix.isalnum() or len(prefix) > 24):
+        if prefix and (
+            mode != "ctf"
+            or not prefix.isascii()
+            or not prefix.isalnum()
+            or len(prefix) > 24
+        ):
             raise ValueError("Use an alphanumeric CTF prefix up to 24 characters")
         settings = dict(
             source=str(source),

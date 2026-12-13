@@ -186,10 +186,15 @@ class Scan:
         self.engine("triage")
         self.emit("Files", "format", kind, "byte 0", "signature v1", derived=True)
         if self.mime:
+            try:
+                mime = self.mime.from_buffer(data[:8192])
+            except Exception:
+                self.gap("libmagic identification failed")
+                mime = "unknown"
             self.emit(
                 "Files",
                 "mime",
-                self.mime.from_buffer(data[:8192]),
+                mime,
                 "byte 0",
                 "libmagic",
                 derived=True,
@@ -327,6 +332,17 @@ class Scan:
         buf = io.BytesIO(data)
         if kind == "zip":
             with zipfile.ZipFile(buf) as z:
+                if z.comment:
+                    self.emit(
+                        "Archives",
+                        "ZIP comment length",
+                        f"{len(z.comment)} bytes",
+                        "end of central directory",
+                        "zipfile",
+                        derived=True,
+                    )
+                    if self.mode == "ctf":
+                        self.child(z.comment, "ZIP comment")
                 for i, m in enumerate(z.infolist(), 1):
                     if i > 256:
                         raise Limit("member count limit")
@@ -400,26 +416,57 @@ class Scan:
         prefixes = "flag|ctf|htb|picoctf"
         if self.prefix:
             prefixes += "|" + re.escape(self.prefix)
-        pattern = re.compile(
-            r"(?<!\w)(?:" + prefixes + r")\{[a-zA-Z0-9_ .!@+:/=-]{1,120}\}",
-            re.IGNORECASE,
-        )
+        matches = {}
+        # Byte-oriented matching keeps offsets exact even on broken encodings.
         for encoding in ("latin1", "utf-16le", "utf-16be", "utf-32le", "utf-32be"):
             if encoding != "latin1" and b"\0" not in data:
                 continue
-            width = len("a".encode(encoding))
-            for shift in range(width):
-                for hit in pattern.finditer(data[shift:].decode(encoding, "replace")):
-                    pos = data.find(hit.group().encode(encoding))
-                    if pos >= 0:
-                        self.emit(
-                            "Flags",
-                            "flag candidate",
-                            hit.group(),
-                            f"byte {pos}",
-                            f"format match {encoding}",
-                            rank=3,
-                        )
+
+            def unit(expr, encoding=encoding):
+                n = len("x".encode(encoding)) - 1
+                return b"\0" * n + expr if encoding.endswith("be") else expr + b"\0" * n
+
+            options = [
+                b"".join(unit(re.escape(bytes([x]))) for x in prefix.encode("ascii"))
+                for prefix in prefixes.split("|")
+            ]
+            start = b"(?:" + b"|".join(options) + b")" + unit(rb"\{")
+            symbol = b"(?:" + unit(rb"[a-zA-Z0-9_ .!@+:/=-]") + b")"
+            newline = b"(?:" + unit(rb"\r") + b")?" + unit(rb"\n")
+            end = unit(rb"\}")
+            pattern = re.compile(
+                start + symbol + b"{1,120}(?:" + newline + symbol + b"{1,120})?" + end,
+                re.I,
+            )
+            for hit in pattern.finditer(data):
+                width = len("x".encode(encoding))
+                prev = data[max(0, hit.start() - width) : hit.start()].decode(
+                    encoding, "ignore"
+                )
+                if prev and prev.isascii() and (prev.isalnum() or prev == "_"):
+                    continue
+                raw = hit[0].decode(encoding)
+                value = raw.replace("\r", "").replace("\n", "")
+                if len(value.split("{", 1)[1]) > 121:
+                    continue
+                # Opposite endianness can also match a one-byte-shifted span.
+                anchor = hit.start() + (width - 1 if encoding.endswith("be") else 0)
+                key = (anchor, value)
+                candidate = (hit.start() % width, hit.start(), encoding, value != raw)
+                if key not in matches or candidate < matches[key]:
+                    matches[key] = candidate
+                if len(matches) > 3000:
+                    raise Limit("flag match limit")
+        for (_, value), (_, offset, encoding, split) in sorted(matches.items()):
+            self.emit(
+                "Flags",
+                "flag candidate",
+                value,
+                f"byte {offset}",
+                f"format match {encoding}" + (", join one line break" if split else ""),
+                rank=3,
+                derived=split,
+            )
 
     def decode(self, data):
         if len(data) > 2 << 20:

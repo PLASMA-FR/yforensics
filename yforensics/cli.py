@@ -143,3 +143,44 @@ def serve(case: Path, port: int = 8765):
     from .web import make_app
 
     uvicorn.run(make_app(case, port), host="127.0.0.1", port=port, access_log=False)
+
+
+@command
+def triage(path: Path, case: Path | None = None):
+    """Run the quick profile and retain its evidence manifest and reports."""
+    analyze(path, case=case, profile="quick")
+
+
+@command
+def audit(case: Path):
+    """Validate the custody chain without opening the evidence."""
+    c = Case(case)
+    console.print_json(json.dumps(c.audit()))
+
+
+@command
+def config(case: Path):
+    """Show the settings recorded at acquisition."""
+    console.print_json(json.dumps(Case(case).settings))
+
+
+@command
+def tree(case: Path):
+    """Show domain, observation type, and citation hierarchy."""
+    from rich.text import Text
+    from rich.tree import Tree
+
+    s = replay(Case(case))
+    root = Tree("Evidence")
+    nodes = {}
+    for a in s["artifacts"]:
+        branch = root
+        for key, label in (
+            (a["domain"], a["domain"]),
+            ((a["domain"], a["kind"]), a["kind"]),
+        ):
+            if key not in nodes:
+                nodes[key] = branch.add(Text(label))
+            branch = nodes[key]
+        branch.add(Text(line(a)))
+    console.print(root)

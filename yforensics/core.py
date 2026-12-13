@@ -63,7 +63,7 @@ def parse(job, settings):
             args,
             stdin=f,
             stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
             timeout=20,
             cwd=tmp,
             env={"LANG": "C.UTF-8", "TZ": "UTC"},
@@ -103,29 +103,37 @@ def rows(job, result):
         )
 
 
+def searchable(a):
+    return " ".join(
+        [
+            a["kind"],
+            a["domain"],
+            a["value"],
+            a["location"],
+            *a["path"],
+            *a["entities"],
+        ]
+    )
+
+
 def index(case, job, result):
     db = case.db
     fid = job["id"]
     db.execute(
-        "DELETE FROM words WHERE id IN (SELECT id FROM artifacts WHERE file=?)", (fid,)
+        "DELETE FROM words WHERE rowid IN (SELECT rowid FROM artifacts WHERE file=?)",
+        (fid,),
     )
     db.execute("DELETE FROM artifacts WHERE file=?", (fid,))
     for a in rows(job, result):
-        db.execute(
+        cursor = db.execute(
             "INSERT INTO artifacts VALUES(?,?,?,?,?,?)",
             (a["id"], fid, a["kind"], a["domain"], a["timestamp"], canonical(a)),
         )
-        content = " ".join(
-            [
-                a["kind"],
-                a["domain"],
-                a["value"],
-                a["location"],
-                *a["path"],
-                *a["entities"],
-            ]
+        content = searchable(a)
+        db.execute(
+            "INSERT INTO words(rowid,id,content) VALUES(?,?,?)",
+            (cursor.lastrowid, a["id"], content),
         )
-        db.execute("INSERT INTO words VALUES(?,?)", (a["id"], content))
 
 
 def analyze(case, progress=None):
@@ -179,20 +187,39 @@ def analyze(case, progress=None):
 
 def verify(case):
     case.check()
+    count = 0
     for job in case.jobs():
         if job["state"] != "done":
             raise ValueError(f"File {job['id']} incomplete. Resume the case.")
         result, error = replay(job, case.settings)
         if error:
             raise ValueError(error)
-        actual = [
-            json.loads(r[0])
-            for r in case.db.execute(
-                "SELECT data FROM artifacts WHERE file=? ORDER BY rowid", (job["id"],)
+        expected = list(rows(job, result))
+        count += len(expected)
+        actual = case.db.execute(
+            """
+           SELECT a.id,a.kind,a.domain,a.timestamp,a.data,w.content FROM artifacts a
+           LEFT JOIN words w ON w.rowid=a.rowid AND w.id=a.id WHERE a.file=? ORDER BY a.rowid
+           """,
+            (job["id"],),
+        )
+        if [tuple(r) for r in actual] != [
+            (
+                a["id"],
+                a["kind"],
+                a["domain"],
+                a["timestamp"],
+                canonical(a),
+                searchable(a),
             )
-        ]
-        if actual != list(rows(job, result)):
+            for a in expected
+        ]:
             raise ValueError("Artifact index changed")
+    if (
+        case.db.execute("SELECT count(*) FROM words").fetchone()[0] != count
+        or case.db.execute("SELECT count(*) FROM artifacts").fetchone()[0] != count
+    ):
+        raise ValueError("Artifact index changed")
     with case.db:
         case.log("verified", tools=versions())
     return snapshot(case)

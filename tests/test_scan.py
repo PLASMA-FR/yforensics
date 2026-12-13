@@ -70,3 +70,39 @@ def test_corrupt(tmp_path):
     src.write_bytes(b"PK\x03\x04not-a-zip")
     report = analyze(Case.create(tmp_path / "case", src))
     assert "BadZipFile" in str(report["files"][0]["gaps"])
+
+
+def test_ctf_locations():
+    from yforensics.scan import Scan
+
+    s = Scan("ctf", "full", "Team", None)
+    s.flags(b"flag{abc}\nflag{abc}\nTeam{long\r\nvalue}\nnotflag{bad}")
+    assert [a.location for a in s.result.artifacts] == ["byte 0", "byte 10", "byte 20"]
+    assert s.result.artifacts[-1].status == "DERIVED"
+    for enc in ["utf-16le", "utf-16be", "utf-32be", "utf-32le"]:
+        scan = Scan("ctf", "full", "", None)
+        scan.flags(b"\x01\x02\x03" + "CTF{wide}".encode(enc))
+        assert any(
+            a.location == "byte 3" and a.value == "CTF{wide}"
+            for a in scan.result.artifacts
+        )
+
+
+def test_depth_count_and_encryption():
+    from yforensics.scan import Scan
+
+    s = Scan("dfir", "quick", "", None)
+    s.run(archive([("inner", archive([("a", b"flag{ignored}")]))]), "a.zip")
+    assert "recursion limit" in str(s.result.gaps)
+    s = Scan("dfir", "full", "", None)
+    from yforensics.scan import Limit
+
+    with pytest.raises(Limit, match="member count"):
+        s.run(archive([(str(i), b"x") for i in range(257)]), "a.zip")
+    assert any(a.kind == "duplicate" for a in s.result.artifacts)
+    # Set encryption bit in the central directory without making a secret.
+    data = bytearray(archive([("a", "skip")]))
+    data[data.index(b"PK\x01\x02") + 8] |= 1
+    s = Scan("dfir", "full", "", None)
+    s.run(bytes(data), "locked.zip")
+    assert any("encrypted" in msg for msg in s.result.gaps)

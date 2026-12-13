@@ -1,0 +1,49 @@
+{
+  "dfir_seconds_including_reports": 7.825,
+  "file_identification": [
+    11,
+    11
+  ],
+  "unique_observations": {
+    "hits": 9,
+    "misses": [],
+    "extra": []
+  },
+  "top_five": [
+    "auth failure",
+    "auth failure",
+    "auth failure",
+    "trailing data",
+    "attachment"
+  ],
+  "utc_auth_times": [
+    "2024-02-01T00:00:00.000000+00:00",
+    "2024-02-01T00:01:00.000000+00:00",
+    "2024-02-01T00:02:00.000000+00:00"
+  ],
+  "lead_mappings": [
+    "T1110.001"
+  ],
+  "dns_browser_link": true,
+  "report_formats": [
+    ".html",
+    ".json",
+    ".md",
+    ".pdf"
+  ],
+  "correct_answer_sets": [
+    8,
+    8
+  ],
+  "unsupported_answer_values": 0,
+  "reproduced_citations": [
+    9,
+    9
+  ],
+  "changed_evidence_rejected": true,
+  "ctf": {
+    "hits": 7,
+    "misses": [],
+    "extra": []
+  }
+}
