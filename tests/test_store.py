@@ -1,5 +1,7 @@
 import hashlib
+
 import pytest
+
 from yforensics.store import Case, regular
 
 

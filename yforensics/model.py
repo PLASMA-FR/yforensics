@@ -1,12 +1,13 @@
-from datetime import datetime, timezone
-from hashlib import sha256
 import json
+from datetime import UTC, datetime
+from hashlib import sha256
 from typing import Literal
+
 from pydantic import BaseModel, ConfigDict, Field
 
 
 def utc():
-    return datetime.now(timezone.utc).isoformat()
+    return datetime.now(UTC).isoformat()
 
 
 def canonical(obj):

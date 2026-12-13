@@ -3,12 +3,13 @@
 import hashlib
 import json
 import os
-from pathlib import Path
 import sqlite3
 import stat
 from contextlib import contextmanager
-from .model import canonical, digest, utc
+from pathlib import Path
+
 from . import __version__
+from .model import canonical, digest, utc
 
 SCHEMA = """
 CREATE TABLE settings(data TEXT NOT NULL);
