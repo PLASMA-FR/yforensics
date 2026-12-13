@@ -1,0 +1,13 @@
+.venv/
+*.egg-info/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+build/
+dist/
+node_modules/
+.yforensics/
+*.sqlite*
+*.pcap*
+*.dmp
+*.img
