@@ -1,0 +1,19 @@
+{
+  "name": "yforensics-viewer",
+  "private": true,
+  "scripts": {
+    "build": "tsc --noEmit && esbuild app.tsx --bundle --minify --legal-comments=inline --outfile=../yforensics/static/app.js"
+  },
+  "dependencies": {
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "esbuild": "^0.28.2",
+    "lucide-react": "^1.91.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "typescript": "^7.0.2"
+  },
+  "devDependencies": {
+    "prettier": "^3.10.2"
+  }
+}

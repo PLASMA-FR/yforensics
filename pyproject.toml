@@ -22,3 +22,6 @@ yforensics = "yforensics.cli:app"
 packages = ["yforensics"]
 [tool.setuptools.package-data]
 yforensics = ["static/*", "knowledge/*.json"]
+
+[tool.ruff.lint]
+select = ["E4","E7","E9","F","I","B"]

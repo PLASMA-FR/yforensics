@@ -4,3 +4,5 @@ The repository began at 5c19a1a with an empty tree. Work proceeds from case stor
 Case manifest, job queue and audit chain tested with two storage tests.
 
 Isolated worker, nested triage, metadata parsers, replay, timeline and one authentication rule passed six tests including mixed evidence.
+
+Shared CLI, four report writers and a local React viewer now consume verified snapshots. CLI/API test passed. Desktop and mobile Chromium checks passed after using Playwright locator assertions compatible with the content security policy.

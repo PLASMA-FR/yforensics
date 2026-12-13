@@ -140,7 +140,10 @@ class Scan:
     ):
         if len(self.result.artifacts) >= 2999:
             raise Limit("artifact limit")
-        clean = lambda v: str(v).encode("utf8", "replace").decode()[:500]
+
+        def clean(v):
+            return str(v).encode("utf8", "replace").decode()[:500]
+
         self.result.artifacts.append(
             Artifact(
                 domain=domain,
@@ -207,7 +210,9 @@ class Scan:
                 derived=True,
                 rank=2,
             )
-        if re.search(r"[\u202a-\u202e\u2066-\u2069]|\.\w+\.(exe|scr|dll)$", name, re.IGNORECASE):
+        if re.search(
+            r"[\u202a-\u202e\u2066-\u2069]|\.\w+\.(exe|scr|dll)$", name, re.IGNORECASE
+        ):
             self.emit(
                 "Files",
                 "unusual name",
@@ -335,7 +340,7 @@ class Scan:
                         m.filename,
                         i,
                         m.file_size,
-                        lambda: z.open(m),
+                        lambda m=m: z.open(m),
                         m.compress_size,
                         mode not in (0, stat.S_IFREG),
                     )
@@ -349,7 +354,7 @@ class Scan:
                             m.name,
                             i,
                             m.size,
-                            lambda: tar.extractfile(m),
+                            lambda m=m: tar.extractfile(m),
                             len(data),
                             not m.isfile(),
                         )
@@ -370,7 +375,7 @@ class Scan:
                     if m.isdir:
                         continue
 
-                    def read():
+                    def read(m=m):
                         out = io.BytesIO()
                         for block in m.get_blocks():
                             if out.tell() + len(block) > min(
@@ -396,7 +401,8 @@ class Scan:
         if self.prefix:
             prefixes += "|" + re.escape(self.prefix)
         pattern = re.compile(
-            r"(?<!\w)(?:" + prefixes + r")\{[a-zA-Z0-9_ .!@+:/=-]{1,120}\}", re.IGNORECASE
+            r"(?<!\w)(?:" + prefixes + r")\{[a-zA-Z0-9_ .!@+:/=-]{1,120}\}",
+            re.IGNORECASE,
         )
         for encoding in ("latin1", "utf-16le", "utf-16be", "utf-32le", "utf-32be"):
             if encoding != "latin1" and b"\0" not in data:

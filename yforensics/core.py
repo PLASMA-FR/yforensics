@@ -14,7 +14,22 @@ from pathlib import Path
 from .model import Result, canonical, digest, utc
 from .store import hashes, regular
 
-PACKAGES = ["yforensics", "dpkt", "pillow", "pypdf", "defusedxml", "mutagen", "pyelftools", "pefile", "python-magic", "libarchive-c", "dissect.fat", "dissect.extfs", "dissect.ntfs", "dissect.volume"]
+PACKAGES = [
+    "yforensics",
+    "dpkt",
+    "pillow",
+    "pypdf",
+    "defusedxml",
+    "mutagen",
+    "pyelftools",
+    "pefile",
+    "python-magic",
+    "libarchive-c",
+    "dissect.fat",
+    "dissect.extfs",
+    "dissect.ntfs",
+    "dissect.volume",
+]
 
 
 def versions():
@@ -126,7 +141,8 @@ def analyze(case, progress=None):
         case.db.execute("UPDATE jobs SET state='running' WHERE state!='done'")
     with ThreadPoolExecutor(max_workers=2) as pool:
         for i, (job, (result, error)) in enumerate(
-            zip(jobs, pool.map(lambda j: replay(j, case.settings), jobs)), 1
+            zip(jobs, pool.map(lambda j: replay(j, case.settings), jobs), strict=True),
+            1,
         ):
             fid = job["id"]
             with case.db:
@@ -201,7 +217,7 @@ def correlate(items):
         if len(groups[k]) > 1
     ]
     leads = []
-    for key, events in failures.items():
+    for events in failures.values():
         events.sort(key=lambda a: a["timestamp"])
         for i in range(2, len(events)):
             sample = events[i - 2 : i + 1]

@@ -20,7 +20,21 @@ def main():
         mime = None
     import codecs
 
-    for enc in ["cp437", "cp1252", "utf-8-sig", "utf-16le", "utf-16be", "utf-32le", "utf-32be", "utf-16", "utf-32", "idna", "ascii", "latin1", "unicode_escape"]:
+    for enc in [
+        "cp437",
+        "cp1252",
+        "utf-8-sig",
+        "utf-16le",
+        "utf-16be",
+        "utf-32le",
+        "utf-32be",
+        "utf-16",
+        "utf-32",
+        "idna",
+        "ascii",
+        "latin1",
+        "unicode_escape",
+    ]:
         codecs.lookup(enc)
     restrict()
     scan = Scan(mode, profile, prefix, mime)
